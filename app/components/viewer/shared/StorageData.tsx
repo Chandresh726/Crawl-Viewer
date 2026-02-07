@@ -1,54 +1,101 @@
-import CopyButton from './CopyButton';
+"use client";
+
+import { useState } from "react";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/app/components/ui/card";
+import { Button } from "@/app/components/ui/button";
+import { Badge } from "@/app/components/ui/badge";
+import { Separator } from "@/app/components/ui/separator";
+import { ChevronDown, ChevronUp, HardDrive } from "lucide-react";
+import CopyButton from "./CopyButton";
 
 interface StorageDataProps {
   data: Record<string, string> | null;
   title: string;
-  limit: number;
-  setLimit: (value: number) => void;
-  onCopy: (value: string, index: number) => void;
-  copiedIndex: number | null;
+  icon?: React.ReactNode;
 }
 
-export default function StorageData({ data, title, limit, setLimit, onCopy, copiedIndex }: StorageDataProps) {
+export default function StorageData({ data, title, icon }: StorageDataProps) {
+  const [limit, setLimit] = useState(3);
+
+  const entries = data ? Object.entries(data) : [];
+  const displayedEntries = entries.slice(0, limit);
+  const hasMore = entries.length > limit;
+  const showLess = limit > 3;
+
   return (
-    <div className="standard-card">
-      <h3 className="text-lg font-semibold text-gray-900 mb-4 text-center">{title}</h3>
-      <hr className="my-2" />
-      {data ? (
-        <div className="space-y-3">
-          {Object.entries(data).slice(0, limit).map(([key, value], i) => (
-            <div key={i} className="border-b border-gray-100 pb-3 last:border-0 last:pb-0">
-              <div className="standard-text-secondary font-medium truncate">{key}</div>
-              <div className="mt-1 flex items-center justify-between">
-                <div className="standard-text text-sm truncate flex-1">
-                  {typeof value === 'string' ? value : JSON.stringify(value)}
+    <Card className="glass h-full">
+      <CardHeader className="pb-3">
+        <div className="flex items-center justify-between">
+          <CardTitle className="text-base flex items-center gap-2">
+            {icon || <HardDrive className="h-4 w-4 text-primary" />}
+            {title}
+          </CardTitle>
+          <Badge variant="secondary">{entries.length}</Badge>
+        </div>
+      </CardHeader>
+      <Separator className="mb-3" />
+      <CardContent>
+        {data && entries.length > 0 ? (
+          <div className="space-y-3">
+            {displayedEntries.map(([key, value], i) => (
+              <div
+                key={i}
+                className="p-3 rounded-lg bg-accent/30 border border-border/50 space-y-1"
+              >
+                <div className="text-sm font-medium text-foreground truncate">
+                  {key}
                 </div>
-                <CopyButton 
-                  value={typeof value === 'string' ? value : JSON.stringify(value)}
-                  index={i}
-                  copiedIndex={copiedIndex}
-                  onCopy={onCopy}
-                  className="ml-2"
-                />
+                <div className="flex items-center justify-between gap-2">
+                  <code className="flex-1 text-xs text-muted-foreground truncate bg-background/50 px-2 py-1 rounded">
+                    {typeof value === "string" ? value : JSON.stringify(value)}
+                  </code>
+                  <CopyButton
+                    text={
+                      typeof value === "string" ? value : JSON.stringify(value)
+                    }
+                  />
+                </div>
               </div>
-            </div>
-          ))}
-          <div className="flex justify-between mt-2">
-            {Object.keys(data).length > limit && (
-              <button className="text-blue-600 hover:underline text-xs flex items-center cursor-pointer" onClick={() => setLimit(limit + 3)}>
-                <span>Show More</span>
-              </button>
-            )}
-            {limit > 3 && (
-              <button className="text-blue-600 hover:underline text-xs flex items-center cursor-pointer" onClick={() => setLimit(3)}>
-                <span>Show Less</span>
-              </button>
+            ))}
+
+            {(hasMore || showLess) && (
+              <div className="flex justify-between pt-2 border-t border-border/50">
+                {hasMore && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setLimit(limit + 3)}
+                    className="text-primary hover:text-primary"
+                  >
+                    <ChevronDown className="h-4 w-4 mr-1" />
+                    Show More
+                  </Button>
+                )}
+                {showLess && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setLimit(3)}
+                    className="text-primary hover:text-primary ml-auto"
+                  >
+                    <ChevronUp className="h-4 w-4 mr-1" />
+                    Show Less
+                  </Button>
+                )}
+              </div>
             )}
           </div>
-        </div>
-      ) : (
-        <p className="standard-text-secondary text-sm">No data available.</p>
-      )}
-    </div>
+        ) : (
+          <p className="text-sm text-muted-foreground text-center py-4">
+            No data available.
+          </p>
+        )}
+      </CardContent>
+    </Card>
   );
 }

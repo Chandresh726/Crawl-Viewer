@@ -3,6 +3,6 @@ export function parseUrl(url: string) {
     const { hostname, pathname, search } = new URL(url);
     return { domain: hostname, path: pathname, params: search };
   } catch {
-    return { domain: '', path: '', params: '' };
+    return { domain: "", path: "", params: "" };
   }
 }

@@ -1,13 +1,10 @@
-import { useState } from 'react';
-import { ReportStructure } from '@/app/types/report';
-import { 
-  IconChevronRight, 
-  IconChevronDown,
-  IconFolder, 
-  IconFolderFilled,
-  IconFileAnalytics
-} from '@tabler/icons-react';
-import { motion, AnimatePresence } from 'framer-motion';
+"use client";
+
+import { useState, useMemo } from "react";
+import { ReportStructure } from "@/app/types/report";
+import { ChevronRight, Folder, FolderOpen, FileBarChart } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { cn } from "@/app/lib/utils";
 
 interface FolderItemProps {
   name: string;
@@ -18,21 +15,40 @@ interface FolderItemProps {
   expandedFolders: Set<string>;
   onToggleExpand: (path: string) => void;
   selectedFolder: string | null;
+  searchQuery?: string;
+  depth?: number;
 }
 
-// Component for rendering individual folder items
-function FolderItem({ 
-  name, 
-  path, 
-  structure, 
+function FolderItem({
+  name,
+  path,
+  structure,
   isSelected,
   onSelect,
   expandedFolders,
   onToggleExpand,
-  selectedFolder
+  selectedFolder,
+  searchQuery = "",
+  depth = 0,
 }: FolderItemProps) {
-  const hasSubfolders = Object.values(structure).some(value => value !== null);
+  const hasSubfolders = Object.values(structure).some(
+    (value) => value !== null,
+  );
   const isExpanded = expandedFolders.has(path);
+
+  // Filter subfolders based on search query
+  const filteredEntries = useMemo(() => {
+    return Object.entries(structure)
+      .filter(([, value]) => value !== null)
+      .filter(([subName]) => {
+        if (!searchQuery) return true;
+        const fullPath = `${path}/${subName}`;
+        return (
+          fullPath.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          subName.toLowerCase().includes(searchQuery.toLowerCase())
+        );
+      });
+  }, [structure, path, searchQuery]);
 
   const handleClick = () => {
     onSelect(path);
@@ -41,68 +57,91 @@ function FolderItem({
     }
   };
 
+  // Auto-expand when searching
+  const shouldShow = useMemo(() => {
+    if (!searchQuery) return true;
+    return (
+      path.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      filteredEntries.length > 0
+    );
+  }, [searchQuery, path, name, filteredEntries.length]);
+
+  if (!shouldShow) return null;
+
   return (
     <div className="select-none">
       <button
         onClick={handleClick}
-        className={`flex items-center w-full hover:bg-gray-100 px-2 py-2 rounded text-left group
-          ${isSelected ? 'bg-blue-100' : ''}`}
+        className={cn(
+          "flex items-center w-full px-2 py-1.5 rounded-md text-left group transition-colors",
+          "hover:bg-accent/50",
+          isSelected && "bg-primary/10 text-primary",
+        )}
       >
-        <div className="flex items-center w-full min-w-0">
+        <div className="flex items-center w-full min-w-0 gap-1">
           <div className="flex-shrink-0 flex items-center">
             {hasSubfolders && (
-              <span className="w-4 h-4 mr-2 text-gray-400 group-hover:text-gray-600">
-                {isExpanded ? (
-                  <IconChevronDown className="w-4 h-4" />
-                ) : (
-                  <IconChevronRight className="w-4 h-4" />
+              <span
+                className={cn(
+                  "w-4 h-4 flex items-center justify-center transition-transform",
+                  isExpanded && "rotate-90",
                 )}
+              >
+                <ChevronRight className="w-3.5 h-3.5 text-muted-foreground" />
               </span>
             )}
-            <span className="w-4 h-4 mr-2">
+            {!hasSubfolders && <span className="w-4" />}
+            <span className="w-4 h-4 flex items-center justify-center ml-0.5">
               {hasSubfolders ? (
-                <IconFolder className="w-4 h-4 text-gray-400" />
+                isExpanded ? (
+                  <FolderOpen className="w-4 h-4 text-primary" />
+                ) : (
+                  <Folder className="w-4 h-4 text-muted-foreground" />
+                )
               ) : (
-                <IconFileAnalytics className="w-4 h-4 text-gray-400" />
+                <FileBarChart className="w-4 h-4 text-muted-foreground" />
               )}
             </span>
           </div>
-          <span className={`text-gray-700 font-medium truncate flex-1
-            ${isSelected ? 'text-blue-600' : ''}`}
+          <span
+            className={cn(
+              "text-sm truncate flex-1 ml-1",
+              isSelected ? "text-primary font-medium" : "text-foreground",
+            )}
           >
             /{name}
           </span>
         </div>
       </button>
-      
-      {/* Render subfolders if expanded */}
+
       <AnimatePresence>
         {isExpanded && hasSubfolders && (
           <motion.div
             initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
+            animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="ml-4 mt-1 border-l border-gray-200 pl-2"
+            className="ml-3 mt-0.5 border-l border-border/50 pl-2"
           >
-            {Object.entries(structure)
-              .filter(([, value]) => value !== null)
-              .map(([subName, subStructure]) => {
-                const subPath = `${path}/${subName}`;
-                return (
-                  <FolderItem
-                    key={subName}
-                    name={subName}
-                    path={subPath}
-                    structure={subStructure as ReportStructure}
-                    isSelected={subPath === selectedFolder}
-                    onSelect={onSelect}
-                    expandedFolders={expandedFolders}
-                    onToggleExpand={onToggleExpand}
-                    selectedFolder={selectedFolder}
-                  />
-                );
-              })}
+            {filteredEntries.map(([subName, subStructure]) => {
+              const subPath = `${path}/${subName}`;
+              return (
+                <FolderItem
+                  key={subName}
+                  name={subName}
+                  path={subPath}
+                  structure={subStructure as ReportStructure}
+                  isSelected={subPath === selectedFolder}
+                  onSelect={onSelect}
+                  expandedFolders={expandedFolders}
+                  onToggleExpand={onToggleExpand}
+                  selectedFolder={selectedFolder}
+                  searchQuery={searchQuery}
+                  depth={depth + 1}
+                />
+              );
+            })}
           </motion.div>
         )}
       </AnimatePresence>
@@ -116,19 +155,23 @@ interface FileTreeProps {
   onFolderSelect: (path: string) => void;
   selectedFolder?: string | null;
   showOnlyFolders?: boolean;
+  searchQuery?: string;
 }
 
-export default function FileTree({ 
-  structure, 
-  basePath, 
+export default function FileTree({
+  structure,
+  basePath,
   onFolderSelect,
   selectedFolder = null,
-  showOnlyFolders = true
+  showOnlyFolders = true,
+  searchQuery = "",
 }: FileTreeProps) {
-  const [expandedFolders, setExpandedFolders] = useState<Set<string>>(new Set());
+  const [expandedFolders, setExpandedFolders] = useState<Set<string>>(
+    new Set(),
+  );
 
   const handleToggleExpand = (path: string) => {
-    setExpandedFolders(prev => {
+    setExpandedFolders((prev) => {
       const next = new Set(prev);
       if (next.has(path)) {
         next.delete(path);
@@ -139,44 +182,56 @@ export default function FileTree({
     });
   };
 
+  // Filter root entries based on search
+  const filteredRootEntries = useMemo(() => {
+    return Object.entries(structure)
+      .filter(([, value]) => (showOnlyFolders ? value !== null : true))
+      .filter(([name]) => {
+        if (!searchQuery) return true;
+        return name.toLowerCase().includes(searchQuery.toLowerCase());
+      });
+  }, [structure, showOnlyFolders, searchQuery]);
+
   return (
-    <div className="text-sm space-y-2">
+    <div className="text-sm space-y-0.5">
       {/* Root folder */}
       <button
         onClick={() => onFolderSelect(basePath)}
-        className={`flex items-center w-full hover:bg-gray-100 px-2 py-2 rounded text-left group
-          ${selectedFolder === basePath ? 'bg-blue-100' : ''}`}
+        className={cn(
+          "flex items-center w-full px-2 py-1.5 rounded-md text-left group transition-colors",
+          "hover:bg-accent/50",
+          selectedFolder === basePath && "bg-primary/10 text-primary",
+        )}
       >
-        <div className="flex items-center w-full min-w-0">
-          <div className="flex-shrink-0 flex items-center">
-            <span className="w-4 h-4 mr-2">
-              <IconFolderFilled className="w-4 h-4 text-blue-500" />
-            </span>
-          </div>
-          <span className={`text-gray-700 font-medium truncate flex-1
-            ${selectedFolder === basePath ? 'text-blue-600' : ''}`}
+        <div className="flex items-center w-full min-w-0 gap-1">
+          <span className="w-4" />
+          <FolderOpen className="w-4 h-4 text-primary" />
+          <span
+            className={cn(
+              "text-sm truncate flex-1 ml-1 font-medium",
+              selectedFolder === basePath ? "text-primary" : "text-foreground",
+            )}
           >
             /
           </span>
         </div>
       </button>
-      
+
       {/* Folder structure */}
-      {Object.entries(structure)
-        .filter(([, value]) => showOnlyFolders ? value !== null : true)
-        .map(([name, subStructure]) => (
-          <FolderItem
-            key={name}
-            name={name}
-            path={`${basePath}/${name}`}
-            structure={subStructure as ReportStructure}
-            isSelected={`${basePath}/${name}` === selectedFolder}
-            onSelect={onFolderSelect}
-            expandedFolders={expandedFolders}
-            onToggleExpand={handleToggleExpand}
-            selectedFolder={selectedFolder}
-          />
-        ))}
+      {filteredRootEntries.map(([name, subStructure]) => (
+        <FolderItem
+          key={name}
+          name={name}
+          path={`${basePath}/${name}`}
+          structure={subStructure as ReportStructure}
+          isSelected={`${basePath}/${name}` === selectedFolder}
+          onSelect={onFolderSelect}
+          expandedFolders={expandedFolders}
+          onToggleExpand={handleToggleExpand}
+          selectedFolder={selectedFolder}
+          searchQuery={searchQuery}
+        />
+      ))}
     </div>
   );
 }

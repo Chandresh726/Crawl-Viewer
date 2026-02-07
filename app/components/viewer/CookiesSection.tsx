@@ -1,92 +1,152 @@
-import { useState } from 'react';
-import { IconCheck, IconCopy, IconX } from '@tabler/icons-react';
-import { Cookie } from '@/app/types/report';
+"use client";
+
+import { useState } from "react";
+import { Cookie } from "@/app/types/report";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/app/components/ui/card";
+import { Button } from "@/app/components/ui/button";
+import { Badge } from "@/app/components/ui/badge";
+import { Separator } from "@/app/components/ui/separator";
+import {
+  Cookie as CookieIcon,
+  Check,
+  X,
+  ChevronDown,
+  ChevronUp,
+  Lock,
+} from "lucide-react";
+import CopyButton from "./shared/CopyButton";
 
 interface CookiesSectionProps {
   cookies: Cookie[];
 }
 
 export default function CookiesSection({ cookies }: CookiesSectionProps) {
-  const [cookieLimit, setCookieLimit] = useState(3);
-  const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
+  const [limit, setLimit] = useState(3);
 
   if (!cookies?.length) return null;
 
-  const handleCopy = (value: string, index: number) => {
-    navigator.clipboard.writeText(value);
-    setCopiedIndex(index);
-    setTimeout(() => setCopiedIndex(null), 1000);
-  };
+  const displayedCookies = cookies.slice(0, limit);
+  const hasMore = cookies.length > limit;
+  const showLess = limit > 3;
 
   return (
-    <div className="standard-section">
-      <h2 className="section-header">Cookies ({cookies.length})</h2>
-      <div className="standard-list">
-        {cookies.slice(0, cookieLimit).map((cookie, i) => (
-          <div key={i} className="p-2">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-2 gap-2">
-              <span className="standard-text font-medium">{cookie.name}</span>
+    <Card className="glass">
+      <CardHeader className="pb-3">
+        <div className="flex items-center justify-between">
+          <CardTitle className="text-base flex items-center gap-2">
+            <CookieIcon className="h-4 w-4 text-primary" />
+            Cookies
+          </CardTitle>
+          <Badge variant="secondary">{cookies.length}</Badge>
+        </div>
+      </CardHeader>
+      <Separator className="mb-3" />
+      <CardContent className="space-y-3">
+        {displayedCookies.map((cookie, i) => (
+          <div
+            key={i}
+            className="p-4 rounded-lg bg-accent/30 border border-border/50 space-y-3"
+          >
+            {/* Cookie Header */}
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <span className="font-medium text-foreground">{cookie.name}</span>
               <div className="flex flex-wrap gap-2">
-                <span className={`px-2 py-1 rounded text-xs ${cookie.secure ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>
-                  {cookie.secure ? 'Secure' : 'Not Secure'}
-                </span>
-                <span className="px-2 py-1 rounded text-xs bg-blue-50 text-blue-700">
-                  {cookie.httpOnly ? <IconCheck className="inline w-3 h-3" /> : <IconX className="inline w-3 h-3" />} HttpOnly
-                </span>
+                <Badge
+                  variant={cookie.secure ? "success" : "destructive"}
+                  className="gap-1"
+                >
+                  {cookie.secure ? (
+                    <Lock className="h-3 w-3" />
+                  ) : (
+                    <X className="h-3 w-3" />
+                  )}
+                  {cookie.secure ? "Secure" : "Not Secure"}
+                </Badge>
+                <Badge
+                  variant={cookie.httpOnly ? "info" : "secondary"}
+                  className="gap-1"
+                >
+                  {cookie.httpOnly ? (
+                    <Check className="h-3 w-3" />
+                  ) : (
+                    <X className="h-3 w-3" />
+                  )}
+                  HttpOnly
+                </Badge>
               </div>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-              <div>
-                <span className="text-gray-500">Domain:</span>
-                <span className="ml-2 text-gray-900">{cookie.domain}</span>
+
+            {/* Cookie Details */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-sm">
+              <div className="flex items-center gap-2">
+                <span className="text-muted-foreground">Domain:</span>
+                <span className="text-foreground font-medium">
+                  {cookie.domain}
+                </span>
               </div>
-              <div>
-                <span className="text-gray-500">Path:</span>
-                <span className="ml-2 text-gray-900">{cookie.path}</span>
+              <div className="flex items-center gap-2">
+                <span className="text-muted-foreground">Path:</span>
+                <span className="text-foreground font-medium">
+                  {cookie.path}
+                </span>
               </div>
               {cookie.sameSite && (
-                <div>
-                  <span className="text-gray-500">SameSite:</span>
-                  <span className="ml-2 text-gray-900">{cookie.sameSite}</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-muted-foreground">SameSite:</span>
+                  <Badge variant="outline" className="text-xs">
+                    {cookie.sameSite}
+                  </Badge>
                 </div>
               )}
             </div>
-            <div className="mt-2 flex items-center">
-              <span className="text-gray-500 text-sm">Value:</span>
-              <span className="ml-2 text-sm text-gray-900 break-all bg-gray-50 p-2 rounded truncate inline-block w-full">
-                {cookie.value}
+
+            {/* Cookie Value */}
+            <div className="flex items-start gap-2">
+              <span className="text-muted-foreground text-sm flex-shrink-0">
+                Value:
               </span>
-              <button 
-                className="ml-2 text-blue-600 hover:underline text-xs cursor-pointer" 
-                onClick={() => handleCopy(cookie.value, i)}
-              >
-                {copiedIndex === i ? 
-                  <IconCheck className="w-4 h-4 text-green-600" /> : 
-                  <IconCopy className="w-4 h-4 hover:text-blue-800" />
-                }
-              </button>
+              <div className="flex-1 min-w-0 flex items-center gap-2">
+                <code className="flex-1 text-xs bg-muted/50 p-2 rounded-md overflow-hidden text-ellipsis whitespace-nowrap text-foreground">
+                  {cookie.value}
+                </code>
+                <CopyButton text={cookie.value} />
+              </div>
             </div>
           </div>
         ))}
-      </div>
-      <div className="flex justify-between mt-2">
-        {cookies.length > cookieLimit && (
-          <button 
-            className="text-blue-600 hover:underline text-sm flex items-center cursor-pointer" 
-            onClick={() => setCookieLimit(cookieLimit + 5)}
-          >
-            <span>Show More</span>
-          </button>
+
+        {(hasMore || showLess) && (
+          <div className="flex justify-between pt-2 border-t border-border/50">
+            {hasMore && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setLimit(limit + 5)}
+                className="text-primary hover:text-primary"
+              >
+                <ChevronDown className="h-4 w-4 mr-1" />
+                Show More
+              </Button>
+            )}
+            {showLess && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setLimit(3)}
+                className="text-primary hover:text-primary ml-auto"
+              >
+                <ChevronUp className="h-4 w-4 mr-1" />
+                Show Less
+              </Button>
+            )}
+          </div>
         )}
-        {cookieLimit > 3 && (
-          <button 
-            className="text-blue-600 hover:underline text-sm flex items-center cursor-pointer" 
-            onClick={() => setCookieLimit(3)}
-          >
-            <span>Show Less</span>
-          </button>
-        )}
-      </div>
-    </div>
+      </CardContent>
+    </Card>
   );
 }

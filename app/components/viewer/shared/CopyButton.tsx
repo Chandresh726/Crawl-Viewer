@@ -1,43 +1,70 @@
-import { IconCheck, IconCopy } from '@tabler/icons-react';
-import { motion, AnimatePresence } from 'framer-motion';
+"use client";
+
+import { useState } from "react";
+import { Copy, Check } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Button } from "@/app/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/app/components/ui/tooltip";
 
 interface CopyButtonProps {
-  value: string;
-  index: number;
-  copiedIndex: number | null;
-  onCopy: (value: string, index: number) => void;
+  text: string;
   className?: string;
 }
 
-export default function CopyButton({ value, index, copiedIndex, onCopy, className = '' }: CopyButtonProps) {
+export default function CopyButton({ text, className }: CopyButtonProps) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch (err) {
+      console.error("Failed to copy:", err);
+    }
+  };
+
   return (
-    <button 
-      onClick={() => onCopy(value, index)}
-      className={`standard-button ${className}`}
-    >
-      <AnimatePresence mode="wait">
-        {copiedIndex === index ? (
-          <motion.div
-            key="check"
-            initial={{ scale: 0.5, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            exit={{ scale: 0.5, opacity: 0 }}
-            transition={{ duration: 0.2 }}
-          >
-            <IconCheck className="w-4 h-4 text-green-600" />
-          </motion.div>
-        ) : (
-          <motion.div
-            key="copy"
-            initial={{ scale: 0.5, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            exit={{ scale: 0.5, opacity: 0 }}
-            transition={{ duration: 0.2 }}
-          >
-            <IconCopy className="w-4 h-4" />
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </button>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          className={`h-7 w-7 ${className || ""}`}
+          onClick={handleCopy}
+        >
+          <AnimatePresence mode="wait">
+            {copied ? (
+              <motion.div
+                key="check"
+                initial={{ scale: 0.5, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.5, opacity: 0 }}
+                transition={{ duration: 0.15 }}
+              >
+                <Check className="h-3.5 w-3.5 text-green-500" />
+              </motion.div>
+            ) : (
+              <motion.div
+                key="copy"
+                initial={{ scale: 0.5, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.5, opacity: 0 }}
+                transition={{ duration: 0.15 }}
+              >
+                <Copy className="h-3.5 w-3.5 text-muted-foreground" />
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>
+        {copied ? "Copied!" : "Copy to clipboard"}
+      </TooltipContent>
+    </Tooltip>
   );
 }

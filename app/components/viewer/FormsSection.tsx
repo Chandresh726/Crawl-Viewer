@@ -1,5 +1,18 @@
-import { useState } from 'react';
-import { Form } from '@/app/types/report';
+"use client";
+
+import { useState } from "react";
+import { Form } from "@/app/types/report";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/app/components/ui/card";
+import { Button } from "@/app/components/ui/button";
+import { Badge } from "@/app/components/ui/badge";
+import { Separator } from "@/app/components/ui/separator";
+import { FileText, ChevronDown, ChevronUp } from "lucide-react";
+import { cn } from "@/app/lib/utils";
 
 interface FormsSectionProps {
   forms: Form[];
@@ -7,88 +20,133 @@ interface FormsSectionProps {
 
 export default function FormsSection({ forms }: FormsSectionProps) {
   const [formLimits, setFormLimits] = useState<{ [key: number]: number }>(
-    Object.fromEntries((forms || []).map((_, i) => [i, 5]))
+    Object.fromEntries((forms || []).map((_, i) => [i, 5])),
   );
 
   if (!forms?.length) return null;
 
   const handleShowMore = (formIndex: number) => {
-    setFormLimits(prev => ({
+    setFormLimits((prev) => ({
       ...prev,
-      [formIndex]: prev[formIndex] + 5
+      [formIndex]: prev[formIndex] + 5,
     }));
   };
 
   const handleShowLess = (formIndex: number) => {
-    setFormLimits(prev => ({
+    setFormLimits((prev) => ({
       ...prev,
-      [formIndex]: 5
+      [formIndex]: 5,
     }));
   };
 
+  const methodColors: Record<string, string> = {
+    POST: "bg-purple-500/10 text-purple-600 dark:text-purple-400",
+    GET: "bg-blue-500/10 text-blue-600 dark:text-blue-400",
+    PUT: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+    DELETE: "bg-red-500/10 text-red-600 dark:text-red-400",
+  };
+
   return (
-    <div className="standard-section">
-      <h2 className="section-header">Forms ({forms.length})</h2>
-      <div className="standard-grid">
+    <Card className="glass">
+      <CardHeader className="pb-3">
+        <div className="flex items-center justify-between">
+          <CardTitle className="text-base flex items-center gap-2">
+            <FileText className="h-4 w-4 text-primary" />
+            Forms
+          </CardTitle>
+          <Badge variant="secondary">{forms.length}</Badge>
+        </div>
+      </CardHeader>
+      <Separator className="mb-3" />
+      <CardContent className="space-y-4">
         {forms.map((form, i) => (
-          <div key={i} className="standard-card">
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <span className="standard-text-secondary">Action:</span>
-                <span className="standard-text ml-2">{form.action || 'Not specified'}</span>
+          <div
+            key={i}
+            className="p-4 rounded-lg bg-accent/30 border border-border/50 space-y-4"
+          >
+            {/* Form Header */}
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="text-muted-foreground text-sm">Action:</span>
+                <span className="text-foreground font-medium text-sm truncate">
+                  {form.action || "Not specified"}
+                </span>
               </div>
-              <span className={`px-3 py-1 rounded-full text-sm font-medium ${
-                form.method === 'POST' ? 'bg-purple-100 text-purple-800' : 'bg-blue-100 text-blue-800'
-              }`}>
-                {form.method || 'GET'}
-              </span>
+              <Badge
+                className={cn(
+                  "shrink-0",
+                  methodColors[form.method || "GET"] || methodColors.GET,
+                )}
+              >
+                {form.method || "GET"}
+              </Badge>
             </div>
+
+            {/* Form Fields */}
             {Array.isArray(form.inputs) && form.inputs.length > 0 && (
-              <div className="mt-4">
-                <h4 className="text-sm font-medium text-gray-700 mb-3">
-                  Form Fields ({form.inputs.length})
-                </h4>
-                <div className="grid grid-cols-1 gap-3">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-sm font-medium text-foreground">
+                    Form Fields
+                  </h4>
+                  <Badge variant="outline" className="text-xs">
+                    {form.inputs.length}
+                  </Badge>
+                </div>
+
+                <div className="space-y-2">
                   {form.inputs.slice(0, formLimits[i]).map((input, j) => (
-                    <div key={j} className="flex items-center bg-gray-50 p-3 rounded">
-                      <div className="flex-1">
-                        <div className="flex items-center gap-2">
-                          <span className={`px-2 py-0.5 rounded text-xs ${input.required ? 'bg-red-50 text-red-700' : 'bg-blue-50 text-blue-700'}`}>
-                            {input.required ? 'Required' : 'Optional'}
-                          </span>
-                          <span className="text-sm font-medium text-gray-900">
-                            {input.name || input.id || 'Unnamed field'}
-                          </span>
-                          <span className="text-xs text-gray-500">
-                            Type: {input.type || 'text'}
-                          </span>
-                        </div>
+                    <div
+                      key={j}
+                      className="flex flex-col sm:flex-row sm:items-center gap-2 bg-background/50 p-3 rounded-lg"
+                    >
+                      <div className="flex items-center gap-2 flex-1 min-w-0">
+                        <Badge
+                          variant={input.required ? "destructive" : "secondary"}
+                          className="text-[10px] shrink-0"
+                        >
+                          {input.required ? "Required" : "Optional"}
+                        </Badge>
+                        <span className="text-sm font-medium text-foreground truncate">
+                          {input.name || input.id || "Unnamed field"}
+                        </span>
+                        <Badge variant="outline" className="text-[10px]">
+                          {input.type || "text"}
+                        </Badge>
                       </div>
                       {input.value && (
-                        <div className="text-sm text-gray-600">
-                          Default: {input.value}
+                        <div className="text-xs text-muted-foreground">
+                          Default:{" "}
+                          <span className="text-foreground">{input.value}</span>
                         </div>
                       )}
                     </div>
                   ))}
                 </div>
+
                 {form.inputs.length > 5 && (
-                  <div className="flex justify-between mt-4">
+                  <div className="flex justify-between pt-2 border-t border-border/50">
                     {formLimits[i] < form.inputs.length && (
-                      <button
+                      <Button
+                        variant="ghost"
+                        size="sm"
                         onClick={() => handleShowMore(i)}
-                        className="text-blue-600 hover:underline text-sm flex items-center cursor-pointer"
+                        className="text-primary hover:text-primary"
                       >
-                        <span>Show More</span>
-                      </button>
+                        <ChevronDown className="h-4 w-4 mr-1" />
+                        Show More
+                      </Button>
                     )}
                     {formLimits[i] > 5 && (
-                      <button
+                      <Button
+                        variant="ghost"
+                        size="sm"
                         onClick={() => handleShowLess(i)}
-                        className="text-blue-600 hover:underline text-sm flex items-center cursor-pointer"
+                        className="text-primary hover:text-primary ml-auto"
                       >
-                        <span>Show Less</span>
-                      </button>
+                        <ChevronUp className="h-4 w-4 mr-1" />
+                        Show Less
+                      </Button>
                     )}
                   </div>
                 )}
@@ -96,7 +154,7 @@ export default function FormsSection({ forms }: FormsSectionProps) {
             )}
           </div>
         ))}
-      </div>
-    </div>
+      </CardContent>
+    </Card>
   );
 }

@@ -1,14 +1,16 @@
-import { ReportData } from '@/app/types/report';
+"use client";
+
+import { ReportData } from "@/app/types/report";
 import {
   HeaderSection,
   LinksSection,
   CookiesSection,
   FormsSection,
   ApiCallsSection,
-  StorageSection
-} from './viewer';
-import MetricsSection from './viewer/MetricsSection';
-import { motion } from 'framer-motion';
+  StorageSection,
+} from "./viewer";
+import MetricsSection from "./viewer/MetricsSection";
+import { motion } from "framer-motion";
 
 interface ReportViewerProps {
   data: ReportData;
@@ -20,14 +22,14 @@ export default function ReportViewer({ data }: ReportViewerProps) {
     show: {
       opacity: 1,
       transition: {
-        staggerChildren: 0.1
-      }
-    }
+        staggerChildren: 0.08,
+      },
+    },
   };
 
   const item = {
-    hidden: { opacity: 0, y: 20 },
-    show: { opacity: 1, y: 0 }
+    hidden: { opacity: 0, y: 15 },
+    show: { opacity: 1, y: 0, transition: { duration: 0.3 } },
   };
 
   return (
@@ -47,7 +49,12 @@ export default function ReportViewer({ data }: ReportViewerProps) {
         </motion.div>
 
         <motion.div variants={item}>
-          <LinksSection links={{ internal: data.internalLinks, external: data.externalLinks }} />
+          <LinksSection
+            links={{
+              internal: data.internalLinks,
+              external: data.externalLinks,
+            }}
+          />
         </motion.div>
 
         <motion.div variants={item}>
@@ -63,7 +70,12 @@ export default function ReportViewer({ data }: ReportViewerProps) {
         </motion.div>
 
         <motion.div variants={item}>
-          <StorageSection storage={{ localStorage: data.localStorage, sessionStorage: data.sessionStorage }} />
+          <StorageSection
+            storage={{
+              localStorage: data.localStorage,
+              sessionStorage: data.sessionStorage,
+            }}
+          />
         </motion.div>
       </div>
     </motion.div>

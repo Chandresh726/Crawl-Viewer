@@ -1,10 +1,20 @@
-import { useState } from 'react';
-import { IconChevronUp, IconChevronDown } from '@tabler/icons-react';
-import { ApiCall } from '@/app/types/report';
-import { parseUrl } from '@/app/utils/url';
-import JsonViewer, { JsonValue } from '@/app/components/JsonViewer';
-import { motion, AnimatePresence } from 'framer-motion';
-import CopyButton from './CopyButton';
+"use client";
+
+import { useState } from "react";
+import { ChevronUp, ChevronDown } from "lucide-react";
+import { ApiCall } from "@/app/types/report";
+import { parseUrl } from "@/app/utils/url";
+import JsonViewer, { JsonValue } from "@/app/components/JsonViewer";
+import { motion, AnimatePresence } from "framer-motion";
+import { Badge } from "@/app/components/ui/badge";
+import { Card } from "@/app/components/ui/card";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/app/components/ui/collapsible";
+import CopyButton from "./CopyButton";
+import { cn } from "@/app/lib/utils";
 
 interface ApiCallCardProps {
   call: ApiCall;
@@ -12,148 +22,164 @@ interface ApiCallCardProps {
 
 export default function ApiCallCard({ call }: ApiCallCardProps) {
   const [expanded, setExpanded] = useState(false);
-  const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
   const { domain, path, params } = parseUrl(call.url);
-  
-  const statusColor = (call.response?.status ?? 500) < 300 ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800';
-  const methodColor: { [key: string]: string } = {
-    GET: 'bg-blue-100 text-blue-800',
-    POST: 'bg-purple-100 text-purple-800',
-    PUT: 'bg-yellow-100 text-yellow-800',
-    DELETE: 'bg-red-100 text-red-800',
-  };
-  const methodColorClass = methodColor[call.method] || 'bg-gray-100 text-gray-800';
 
-  const handleCopy = (text: string, index: number) => {
-    navigator.clipboard.writeText(text);
-    setCopiedIndex(index);
-    setTimeout(() => setCopiedIndex(null), 1000);
+  const status = call.response?.status ?? 500;
+  const isSuccess = status >= 200 && status < 300;
+
+  const methodColors: Record<string, string> = {
+    GET: "bg-blue-500/10 text-blue-600 dark:text-blue-400",
+    POST: "bg-purple-500/10 text-purple-600 dark:text-purple-400",
+    PUT: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+    DELETE: "bg-red-500/10 text-red-600 dark:text-red-400",
+    PATCH: "bg-teal-500/10 text-teal-600 dark:text-teal-400",
   };
+
+  const methodColorClass =
+    methodColors[call.method] || "bg-muted text-muted-foreground";
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="standard-container rounded-2xl overflow-hidden"
-    >
-      <motion.div 
-        whileHover={{ backgroundColor: 'rgba(0,0,0,0.02)' }}
-        className="p-4 cursor-pointer flex justify-between items-center"
-        onClick={() => setExpanded(!expanded)}
-      >
-        <div className="flex items-center space-x-3">
-          <span className="hidden md:block ml-2">
-            {expanded ? <IconChevronUp className="w-5 h-5 text-gray-600" /> : <IconChevronDown className="w-5 h-5 text-gray-600" />}
-          </span>
-          <span className={`px-2.5 py-0.5 rounded-full text-sm font-medium ${methodColorClass}`}>
-            {call.method}
-          </span>
-          <span className="text-md font-medium text-gray-900 break-all">
-            {domain}{path}
-          </span>
-        </div>
-        <span className={`px-2.5 py-0.5 rounded-full text-md font-medium ${statusColor}`}>
-          {call.response?.status || 'N/A'}
-        </span>
-      </motion.div>
-
-      <AnimatePresence>
-        {expanded && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="divide-y standard-border bg-white"
-          >
-            {/* Query String */}
-            {params && (
-              <div className="p-4 bg-gray-50">
-                <h4 className="text-sm font-medium standard-text mb-2 flex justify-between items-center">
-                  Query String
-                  <CopyButton 
-                    value={params}
-                    index={3}
-                    copiedIndex={copiedIndex}
-                    onCopy={handleCopy}
-                    className="ml-2"
-                  />
-                </h4>
-                <div className="bg-white p-4 standard-border text-xs">
-                  <span className="text-gray-900 break-all">{params}</span>
-                </div>
+    <Card className="glass overflow-hidden">
+      <Collapsible open={expanded} onOpenChange={setExpanded}>
+        <CollapsibleTrigger asChild>
+          <button className="w-full p-4 flex items-center justify-between gap-3 hover:bg-accent/30 transition-colors text-left">
+            <div className="flex items-center gap-3 min-w-0 flex-1">
+              <div className="hidden md:flex items-center justify-center w-6">
+                {expanded ? (
+                  <ChevronUp className="h-4 w-4 text-muted-foreground" />
+                ) : (
+                  <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                )}
               </div>
-            )}
-
-            {/* Request Headers */}
-            <div className="p-4 bg-gray-50">
-              <h4 className="text-sm font-medium standard-text mb-2 flex justify-between items-center">
-                Request Headers
-                <CopyButton 
-                  value={JSON.stringify(call.headers)}
-                  index={0}
-                  copiedIndex={copiedIndex}
-                  onCopy={handleCopy}
-                  className="ml-2"
-                />
-              </h4>
-              <div className="bg-white p-4 standard-border text-xs whitespace-pre-wrap break-all">
-                <div className="w-full space-y-1">
-                  {Object.entries(call.headers).map(([key, value], idx) => (
-                    <div key={idx} className="flex items-start">
-                      <span className="font-medium text-gray-700 min-w-[120px] mr-2">{key}:</span>
-                      <span className="text-green-600 break-all">{value}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              <Badge
+                className={cn("shrink-0 font-mono text-xs", methodColorClass)}
+              >
+                {call.method}
+              </Badge>
+              <span className="text-sm font-medium text-foreground truncate">
+                {domain}
+                {path}
+              </span>
             </div>
+            <Badge
+              variant={isSuccess ? "success" : "destructive"}
+              className="shrink-0"
+            >
+              {call.response?.status || "N/A"}
+            </Badge>
+          </button>
+        </CollapsibleTrigger>
 
-            {/* Response Headers and Body */}
-            {call.response && (
-              <>
-                <div className="p-4 bg-gray-50">
-                  <h4 className="text-sm font-medium standard-text mb-2 flex justify-between items-center">
-                    Response Headers
-                    <CopyButton 
-                      value={JSON.stringify(call.response?.headers ?? {})}
-                      index={1}
-                      copiedIndex={copiedIndex}
-                      onCopy={handleCopy}
-                      className="ml-2"
-                    />
-                  </h4>
-                  <div className="bg-white p-4 standard-border text-xs whitespace-pre-wrap break-all">
-                    <div className="w-full space-y-1">
-                      {Object.entries(call.response.headers).map(([key, value], idx) => (
-                        <div key={idx} className="flex items-start">
-                          <span className="font-medium text-gray-700 min-w-[120px] mr-2">{key}:</span>
-                          <span className="text-green-600 break-all">{value}</span>
+        <CollapsibleContent>
+          <AnimatePresence>
+            {expanded && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="divide-y divide-border/50"
+              >
+                {/* Query String */}
+                {params && (
+                  <div className="p-4 bg-accent/20">
+                    <div className="flex justify-between items-center mb-2">
+                      <h4 className="text-sm font-medium text-foreground">
+                        Query String
+                      </h4>
+                      <CopyButton text={params} />
+                    </div>
+                    <div className="bg-background/50 p-3 rounded-lg text-xs">
+                      <span className="text-foreground break-all font-mono">
+                        {params}
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                {/* Request Headers */}
+                <div className="p-4 bg-accent/20">
+                  <div className="flex justify-between items-center mb-2">
+                    <h4 className="text-sm font-medium text-foreground">
+                      Request Headers
+                    </h4>
+                    <CopyButton text={JSON.stringify(call.headers, null, 2)} />
+                  </div>
+                  <div className="bg-background/50 p-3 rounded-lg text-xs">
+                    <div className="space-y-1 font-mono">
+                      {Object.entries(call.headers).map(([key, value], idx) => (
+                        <div key={idx} className="flex items-start gap-2">
+                          <span className="text-muted-foreground min-w-[120px] shrink-0">
+                            {key}:
+                          </span>
+                          <span className="text-primary break-all">
+                            {value}
+                          </span>
                         </div>
                       ))}
                     </div>
                   </div>
                 </div>
-                <div className="p-4 bg-gray-50">
-                  <h4 className="text-sm font-medium standard-text mb-2 flex justify-between items-center">
-                    Response Body
-                    <CopyButton 
-                      value={JSON.stringify(call.response?.body || {})}
-                      index={2}
-                      copiedIndex={copiedIndex}
-                      onCopy={handleCopy}
-                      className="ml-2"
-                    />
-                  </h4>
-                  <div className="bg-white p-4 standard-border text-xs">
-                    <JsonViewer data={(call.response?.body as JsonValue) ?? {}} />
-                  </div>
-                </div>
-              </>
+
+                {/* Response Headers and Body */}
+                {call.response && (
+                  <>
+                    <div className="p-4 bg-accent/20">
+                      <div className="flex justify-between items-center mb-2">
+                        <h4 className="text-sm font-medium text-foreground">
+                          Response Headers
+                        </h4>
+                        <CopyButton
+                          text={JSON.stringify(
+                            call.response?.headers ?? {},
+                            null,
+                            2,
+                          )}
+                        />
+                      </div>
+                      <div className="bg-background/50 p-3 rounded-lg text-xs">
+                        <div className="space-y-1 font-mono">
+                          {Object.entries(call.response.headers).map(
+                            ([key, value], idx) => (
+                              <div key={idx} className="flex items-start gap-2">
+                                <span className="text-muted-foreground min-w-[120px] shrink-0">
+                                  {key}:
+                                </span>
+                                <span className="text-primary break-all">
+                                  {value}
+                                </span>
+                              </div>
+                            ),
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="p-4 bg-accent/20">
+                      <div className="flex justify-between items-center mb-2">
+                        <h4 className="text-sm font-medium text-foreground">
+                          Response Body
+                        </h4>
+                        <CopyButton
+                          text={JSON.stringify(
+                            call.response?.body || {},
+                            null,
+                            2,
+                          )}
+                        />
+                      </div>
+                      <div className="bg-background/50 p-3 rounded-lg text-xs overflow-auto max-h-[400px]">
+                        <JsonViewer
+                          data={(call.response?.body as JsonValue) ?? {}}
+                        />
+                      </div>
+                    </div>
+                  </>
+                )}
+              </motion.div>
             )}
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </motion.div>
+          </AnimatePresence>
+        </CollapsibleContent>
+      </Collapsible>
+    </Card>
   );
 }

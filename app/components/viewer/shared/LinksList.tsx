@@ -1,5 +1,8 @@
-import { useState } from 'react';
-import CopyButton from './CopyButton';
+"use client";
+
+import CopyButton from "./CopyButton";
+import { Button } from "@/app/components/ui/button";
+import { ExternalLink } from "lucide-react";
 
 interface LinksListProps {
   links: string[];
@@ -8,40 +11,45 @@ interface LinksListProps {
 }
 
 export default function LinksList({ links, limit, setLimit }: LinksListProps) {
-  const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
-
-  const handleCopy = (value: string, index: number) => {
-    navigator.clipboard.writeText(value);
-    setCopiedIndex(index);
-    setTimeout(() => setCopiedIndex(null), 1000);
-  };
-
   return (
-    <div className="space-y-2">
+    <div className="space-y-1">
       {links.slice(0, limit).map((link, i) => (
-        <div key={i} className="flex items-center justify-between standard-text-secondary hover:text-blue-600 transition-colors">
-          <a href={link} target="_blank" rel="noopener noreferrer" className="flex-1 truncate text-sm">
+        <div
+          key={i}
+          className="flex items-center gap-2 p-2 rounded-lg hover:bg-accent/50 transition-colors group"
+        >
+          <ExternalLink className="w-3 h-3 text-muted-foreground flex-shrink-0" />
+          <a
+            href={link}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex-1 truncate text-sm text-muted-foreground hover:text-primary transition-colors"
+          >
             {link}
           </a>
-          <CopyButton 
-            value={link}
-            index={i}
-            copiedIndex={copiedIndex}
-            onCopy={handleCopy}
-            className="ml-2"
-          />
+          <CopyButton text={link} />
         </div>
       ))}
-      <div className="flex justify-between">
+      <div className="flex gap-2 pt-2">
         {links.length > limit && (
-          <button className="text-blue-600 hover:underline text-sm flex items-center cursor-pointer" onClick={() => setLimit(limit + 10)}>
-            <span>Show More</span>
-          </button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setLimit(limit + 10)}
+            className="text-primary hover:text-primary/80"
+          >
+            Show More
+          </Button>
         )}
         {limit > 5 && (
-          <button className="text-blue-600 hover:underline text-sm flex items-center cursor-pointer" onClick={() => setLimit(5)}>
-            <span>Show Less</span>
-          </button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setLimit(5)}
+            className="text-muted-foreground"
+          >
+            Show Less
+          </Button>
         )}
       </div>
     </div>
