@@ -3,40 +3,82 @@ import { join } from "path";
 import {
   S3Client,
   GetObjectCommand,
+  HeadObjectCommand,
   ListObjectsV2Command,
 } from "@aws-sdk/client-s3";
 
-const s3Client = new S3Client({
-  region: process.env.AWS_REGION || "us-east-1",
-  credentials:
-    process.env.AWS_ACCESS_KEY_ID && process.env.AWS_SECRET_ACCESS_KEY
-      ? {
-          accessKeyId: process.env.AWS_ACCESS_KEY_ID,
-          secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
-        }
-      : undefined,
-});
-const s3Bucket = process.env.S3_BUCKET || "passm";
-const isS3Storage = process.env.STORAGE_TYPE === "s3";
+const isR2Storage = process.env.STORAGE_TYPE === "r2";
+
+function requireEnvironmentVariable(name: string): string {
+  const value = process.env[name];
+  if (!value) {
+    throw new Error(`${name} is required when STORAGE_TYPE=r2`);
+  }
+  return value;
+}
+
+const r2Client = isR2Storage
+  ? new S3Client({
+      region: "auto",
+      endpoint: requireEnvironmentVariable("R2_ENDPOINT"),
+      credentials: {
+        accessKeyId: requireEnvironmentVariable("R2_ACCESS_KEY_ID"),
+        secretAccessKey: requireEnvironmentVariable("R2_SECRET_ACCESS_KEY"),
+      },
+    })
+  : null;
+const r2Bucket = isR2Storage
+  ? requireEnvironmentVariable("R2_BUCKET")
+  : null;
+
+function getR2Client(): S3Client {
+  if (!r2Client) {
+    throw new Error("R2 storage is not configured");
+  }
+  return r2Client;
+}
+
+function getR2Bucket(): string {
+  if (!r2Bucket) {
+    throw new Error("R2 storage is not configured");
+  }
+  return r2Bucket;
+}
+
+function isNotFoundError(error: unknown): boolean {
+  if (!error || typeof error !== "object") {
+    return false;
+  }
+
+  const storageError = error as {
+    name?: string;
+    $metadata?: { httpStatusCode?: number };
+  };
+
+  return (
+    storageError.name === "NotFound" ||
+    storageError.name === "NoSuchKey" ||
+    storageError.$metadata?.httpStatusCode === 404
+  );
+}
 
 export async function readFile(path: string): Promise<string> {
-  if (isS3Storage) {
-    // Ensure the path is properly formatted for S3
-    const s3Key = `crawl-reports/${path}`;
-    console.log("Reading S3 file:", s3Key);
+  if (isR2Storage) {
+    const r2Key = `crawl-reports/${path}`;
+    console.log("Reading R2 file:", r2Key);
 
     const command = new GetObjectCommand({
-      Bucket: s3Bucket,
-      Key: s3Key,
+      Bucket: getR2Bucket(),
+      Key: r2Key,
     });
 
     try {
-      const response = await s3Client.send(command);
+      const response = await getR2Client().send(command);
       const content = await response.Body?.transformToString();
       if (!content) throw new Error("Empty content");
       return content;
     } catch (err) {
-      console.error("Error reading S3 file:", err);
+      console.error("Error reading R2 file:", err);
       throw err;
     }
   } else {
@@ -46,21 +88,24 @@ export async function readFile(path: string): Promise<string> {
 }
 
 export async function fileExists(path: string): Promise<boolean> {
-  if (isS3Storage) {
-    const s3Key = `crawl-reports/${path}`;
-    console.log("Checking S3 file existence:", s3Key);
+  if (isR2Storage) {
+    const r2Key = `crawl-reports/${path}`;
+    console.log("Checking R2 file existence:", r2Key);
 
-    const command = new GetObjectCommand({
-      Bucket: s3Bucket,
-      Key: s3Key,
+    const command = new HeadObjectCommand({
+      Bucket: getR2Bucket(),
+      Key: r2Key,
     });
 
     try {
-      await s3Client.send(command);
+      await getR2Client().send(command);
       return true;
-    } catch {
-      console.error("File not found in S3:", s3Key);
-      return false;
+    } catch (error) {
+      if (isNotFoundError(error)) {
+        console.error("File not found in R2:", r2Key);
+        return false;
+      }
+      throw error;
     }
   } else {
     const fullPath = join(process.cwd(), "..", "crawl-reports", path);
@@ -74,28 +119,41 @@ export async function fileExists(path: string): Promise<boolean> {
 }
 
 export async function listItems(prefix: string = ""): Promise<string[]> {
-  if (isS3Storage) {
+  if (isR2Storage) {
     const normalizedPrefix = prefix
       ? `crawl-reports/${prefix}/`
       : "crawl-reports/";
-    console.log("Listing S3 items with prefix:", normalizedPrefix);
-
-    const command = new ListObjectsV2Command({
-      Bucket: s3Bucket,
-      Prefix: normalizedPrefix,
-      Delimiter: "/",
-    });
+    console.log("Listing R2 items with prefix:", normalizedPrefix);
 
     try {
-      const response = await s3Client.send(command);
-      // console.log('S3 response:', JSON.stringify(response, null, 2));
+      const commonPrefixes: string[] = [];
+      let continuationToken: string | undefined;
+
+      do {
+        const response = await getR2Client().send(
+          new ListObjectsV2Command({
+            Bucket: getR2Bucket(),
+            Prefix: normalizedPrefix,
+            Delimiter: "/",
+            ContinuationToken: continuationToken,
+          }),
+        );
+
+        commonPrefixes.push(
+          ...(response.CommonPrefixes || [])
+            .map((item) => item.Prefix)
+            .filter((item): item is string => Boolean(item)),
+        );
+
+        continuationToken = response.IsTruncated
+          ? response.NextContinuationToken
+          : undefined;
+      } while (continuationToken);
 
       if (prefix) {
-        // If listing reports within a project, look for CommonPrefixes that contain 'report-'
-        const items = (response.CommonPrefixes || [])
-          .map((p) => {
-            const prefixParts = p.Prefix?.split("/") || [];
-            // Find the part that contains 'report-'
+        const items = commonPrefixes
+          .map((itemPrefix) => {
+            const prefixParts = itemPrefix.split("/");
             const reportPart = prefixParts.find((part) =>
               part.startsWith("report-"),
             );
@@ -106,11 +164,10 @@ export async function listItems(prefix: string = ""): Promise<string[]> {
         console.log("Filtered report items:", items);
         return items;
       } else {
-        // If listing projects
-        const items = (response.CommonPrefixes || [])
+        const items = commonPrefixes
           .map(
-            (p) =>
-              p.Prefix?.split("/").filter(
+            (itemPrefix) =>
+              itemPrefix.split("/").filter(
                 (part) => part !== "" && part !== "crawl-reports",
               )[0],
           )
@@ -120,7 +177,7 @@ export async function listItems(prefix: string = ""): Promise<string[]> {
         return items;
       }
     } catch (error) {
-      console.error("S3 listing error:", error);
+      console.error("R2 listing error:", error);
       throw error;
     }
   } else {
@@ -138,31 +195,43 @@ export async function listItems(prefix: string = ""): Promise<string[]> {
 export async function listItemsRecursively(
   prefix: string = "",
 ): Promise<string[]> {
-  if (isS3Storage) {
+  if (isR2Storage) {
     const normalizedPrefix = prefix
       ? `crawl-reports/${prefix}/`
       : "crawl-reports/";
-    console.log("Listing S3 items recursively with prefix:", normalizedPrefix);
-
-    const command = new ListObjectsV2Command({
-      Bucket: s3Bucket,
-      Prefix: normalizedPrefix,
-    });
+    console.log("Listing R2 items recursively with prefix:", normalizedPrefix);
 
     try {
-      const response = await s3Client.send(command);
-      // console.log('S3 recursive response:', JSON.stringify(response, null, 2));
+      const objectKeys: string[] = [];
+      let continuationToken: string | undefined;
 
-      // Get all file paths relative to the prefix
-      const items = (response.Contents || [])
-        .map((c) => c.Key)
-        .filter(Boolean)
-        .map((key) => key!.replace(normalizedPrefix, ""))
+      do {
+        const response = await getR2Client().send(
+          new ListObjectsV2Command({
+            Bucket: getR2Bucket(),
+            Prefix: normalizedPrefix,
+            ContinuationToken: continuationToken,
+          }),
+        );
+
+        objectKeys.push(
+          ...(response.Contents || [])
+            .map((content) => content.Key)
+            .filter((key): key is string => Boolean(key)),
+        );
+
+        continuationToken = response.IsTruncated
+          ? response.NextContinuationToken
+          : undefined;
+      } while (continuationToken);
+
+      const items = objectKeys
+        .map((key) => key.replace(normalizedPrefix, ""))
         .filter((key) => key !== "");
 
       return items;
     } catch (error) {
-      console.error("S3 recursive listing error:", error);
+      console.error("R2 recursive listing error:", error);
       throw error;
     }
   } else {
